@@ -1,0 +1,4 @@
+spec,estimate,se,p,n_fsa
+no controls,0.519,0.142,0.0003,617
+province controls,0.359,0.107,0.0008,617
+"province controls, population-weighted",0.243,0.086,0.0049,617

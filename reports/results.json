@@ -1,0 +1,450 @@
+{
+  "figures": {
+    "national_trend": "figures/01_national_trend.png",
+    "top_risers": "figures/02_top_risers.png",
+    "drivers": "figures/03_drivers.png",
+    "mortgage_quintiles": "figures/04_mortgage_quintiles.png",
+    "event_study": "figures/05_event_study.png",
+    "map_canada": "figures/06_map_canada.png",
+    "map_toronto": "figures/07_map_toronto.png"
+  },
+  "windows": {
+    "baseline": "2019-01..2019-12",
+    "latest": "2025-11..2026-10"
+  },
+  "first_cut": "2024-06",
+  "national": {
+    "filings_baseline_year": 136459,
+    "filings_latest_12m": 145107,
+    "pct_change": 6.3,
+    "proposal_share_baseline": 60.4,
+    "proposal_share_latest": 77.9
+  },
+  "top10": [
+    {
+      "fsa": "L1L",
+      "province": "ON",
+      "pop_15plus": 9600.0,
+      "n_base": 43.0,
+      "n_latest": 137.0,
+      "rate_base": 4.48,
+      "rate_latest": 14.27,
+      "rate_change": 9.79,
+      "owner_mortgage_pct": 85.4,
+      "hh_income_median": 112000.0
+    },
+    {
+      "fsa": "L9E",
+      "province": "ON",
+      "pop_15plus": 12245.0,
+      "n_base": 23.0,
+      "n_latest": 140.0,
+      "rate_base": 1.88,
+      "rate_latest": 11.43,
+      "rate_change": 9.55,
+      "owner_mortgage_pct": 85.4,
+      "hh_income_median": 124000.0
+    },
+    {
+      "fsa": "T3N",
+      "province": "AB",
+      "pop_15plus": 25170.0,
+      "n_base": 147.0,
+      "n_latest": 340.0,
+      "rate_base": 5.84,
+      "rate_latest": 13.51,
+      "rate_change": 7.67,
+      "owner_mortgage_pct": 95.1,
+      "hh_income_median": 99000.0
+    },
+    {
+      "fsa": "N6M",
+      "province": "ON",
+      "pop_15plus": 6630.0,
+      "n_base": 16.0,
+      "n_latest": 61.0,
+      "rate_base": 2.41,
+      "rate_latest": 9.2,
+      "rate_change": 6.79,
+      "owner_mortgage_pct": 75.6,
+      "hh_income_median": 109000.0
+    },
+    {
+      "fsa": "L1X",
+      "province": "ON",
+      "pop_15plus": 19735.0,
+      "n_base": 64.0,
+      "n_latest": 192.0,
+      "rate_base": 3.24,
+      "rate_latest": 9.73,
+      "rate_change": 6.49,
+      "owner_mortgage_pct": 73.5,
+      "hh_income_median": 129000.0
+    },
+    {
+      "fsa": "K1X",
+      "province": "ON",
+      "pop_15plus": 3540.0,
+      "n_base": 7.0,
+      "n_latest": 29.0,
+      "rate_base": 1.98,
+      "rate_latest": 8.19,
+      "rate_change": 6.21,
+      "owner_mortgage_pct": 78.5,
+      "hh_income_median": 133000.0
+    },
+    {
+      "fsa": "L3B",
+      "province": "ON",
+      "pop_15plus": 21805.0,
+      "n_base": 106.0,
+      "n_latest": 238.0,
+      "rate_base": 4.86,
+      "rate_latest": 10.91,
+      "rate_change": 6.05,
+      "owner_mortgage_pct": 62.6,
+      "hh_income_median": 66500.0
+    },
+    {
+      "fsa": "N3E",
+      "province": "ON",
+      "pop_15plus": 2040.0,
+      "n_base": 7.0,
+      "n_latest": 19.0,
+      "rate_base": 3.43,
+      "rate_latest": 9.31,
+      "rate_change": 5.88,
+      "owner_mortgage_pct": 86.0,
+      "hh_income_median": 121000.0
+    },
+    {
+      "fsa": "N6L",
+      "province": "ON",
+      "pop_15plus": 3995.0,
+      "n_base": 10.0,
+      "n_latest": 33.0,
+      "rate_base": 2.5,
+      "rate_latest": 8.26,
+      "rate_change": 5.76,
+      "owner_mortgage_pct": 82.7,
+      "hh_income_median": 103000.0
+    },
+    {
+      "fsa": "L4K",
+      "province": "ON",
+      "pop_15plus": 17585.0,
+      "n_base": 37.0,
+      "n_latest": 133.0,
+      "rate_base": 2.1,
+      "rate_latest": 7.56,
+      "rate_change": 5.46,
+      "owner_mortgage_pct": 60.3,
+      "hh_income_median": 92000.0
+    }
+  ],
+  "province": [
+    {
+      "province": "YT",
+      "fsas": 2,
+      "n_base": 30.0,
+      "n_latest": 68.0,
+      "pop": 32010.0,
+      "rate_base": 0.9,
+      "rate_latest": 2.1,
+      "pct_change": 126.7
+    },
+    {
+      "province": "BC",
+      "fsas": 185,
+      "n_base": 11199.0,
+      "n_latest": 16276.0,
+      "pop": 4280700.0,
+      "rate_base": 2.6,
+      "rate_latest": 3.8,
+      "pct_change": 45.3
+    },
+    {
+      "province": "MB",
+      "fsas": 61,
+      "n_base": 3114.0,
+      "n_latest": 4134.0,
+      "pop": 1077185.0,
+      "rate_base": 2.9,
+      "rate_latest": 3.8,
+      "pct_change": 32.8
+    },
+    {
+      "province": "ON",
+      "fsas": 500,
+      "n_base": 44745.0,
+      "n_latest": 56464.0,
+      "pop": 11953330.0,
+      "rate_base": 3.7,
+      "rate_latest": 4.7,
+      "pct_change": 26.2
+    },
+    {
+      "province": "NT/NU",
+      "fsas": 5,
+      "n_base": 75.0,
+      "n_latest": 92.0,
+      "pop": 57015.0,
+      "rate_base": 1.3,
+      "rate_latest": 1.6,
+      "pct_change": 22.7
+    },
+    {
+      "province": "AB",
+      "fsas": 148,
+      "n_base": 16628.0,
+      "n_latest": 18838.0,
+      "pop": 3450745.0,
+      "rate_base": 4.8,
+      "rate_latest": 5.5,
+      "pct_change": 13.3
+    },
+    {
+      "province": "SK",
+      "fsas": 42,
+      "n_base": 3413.0,
+      "n_latest": 3604.0,
+      "pop": 902835.0,
+      "rate_base": 3.8,
+      "rate_latest": 4.0,
+      "pct_change": 5.6
+    },
+    {
+      "province": "PE",
+      "fsas": 7,
+      "n_base": 744.0,
+      "n_latest": 639.0,
+      "pop": 130705.0,
+      "rate_base": 5.7,
+      "rate_latest": 4.9,
+      "pct_change": -14.1
+    },
+    {
+      "province": "QC",
+      "fsas": 405,
+      "n_base": 42774.0,
+      "n_latest": 34860.0,
+      "pop": 7100005.0,
+      "rate_base": 6.0,
+      "rate_latest": 4.9,
+      "pct_change": -18.5
+    },
+    {
+      "province": "NL",
+      "fsas": 35,
+      "n_base": 3209.0,
+      "n_latest": 2463.0,
+      "pop": 442365.0,
+      "rate_base": 7.3,
+      "rate_latest": 5.6,
+      "pct_change": -23.2
+    },
+    {
+      "province": "NB",
+      "fsas": 90,
+      "n_base": 4614.0,
+      "n_latest": 3374.0,
+      "pop": 635255.0,
+      "rate_base": 7.3,
+      "rate_latest": 5.3,
+      "pct_change": -26.9
+    },
+    {
+      "province": "NS",
+      "fsas": 65,
+      "n_base": 5914.0,
+      "n_latest": 4295.0,
+      "pop": 822045.0,
+      "rate_base": 7.2,
+      "rate_latest": 5.2,
+      "pct_change": -27.4
+    }
+  ],
+  "n_fsa": 1545,
+  "share_fsa_up": 54.8,
+  "drivers": {
+    "n": 1544,
+    "r2": 0.495,
+    "coef_per_sd": [
+      {
+        "label": "Median age",
+        "coef": -0.224,
+        "se": 0.056,
+        "p": 0.0
+      },
+      {
+        "label": "Median dwelling value ($)",
+        "coef": -0.192,
+        "se": 0.059,
+        "p": 0.001
+      },
+      {
+        "label": "Median household income ($)",
+        "coef": -0.061,
+        "se": 0.076,
+        "p": 0.424
+      },
+      {
+        "label": "Low-income rate (%)",
+        "coef": -0.055,
+        "se": 0.069,
+        "p": 0.424
+      },
+      {
+        "label": "Renter households (%)",
+        "coef": 0.02,
+        "se": 0.06,
+        "p": 0.743
+      },
+      {
+        "label": "Owners spending 30%+ on housing (%)",
+        "coef": 0.048,
+        "se": 0.075,
+        "p": 0.521
+      },
+      {
+        "label": "Unemployment rate 2021 (%)",
+        "coef": 0.06,
+        "se": 0.066,
+        "p": 0.362
+      },
+      {
+        "label": "Owners with a mortgage (%)",
+        "coef": 0.132,
+        "se": 0.059,
+        "p": 0.026
+      },
+      {
+        "label": "Renters spending 30%+ on housing (%)",
+        "coef": 0.176,
+        "se": 0.049,
+        "p": 0.0
+      },
+      {
+        "label": "Immigrants (%)",
+        "coef": 0.2,
+        "se": 0.066,
+        "p": 0.002
+      }
+    ]
+  },
+  "did": {
+    "comparison": "top vs bottom quintile of owners with a mortgage (2019 vs 2023+)",
+    "estimate": 0.519,
+    "se": 0.159,
+    "p": 0.0011,
+    "baseline_rate_high": 5.0,
+    "baseline_rate_low": 4.29,
+    "n_fsa": 617,
+    "event_study": [
+      {
+        "year": 2019,
+        "coef": 0.0,
+        "se": 0.0
+      },
+      {
+        "year": 2020,
+        "coef": -0.168,
+        "se": 0.138
+      },
+      {
+        "year": 2021,
+        "coef": -0.301,
+        "se": 0.146
+      },
+      {
+        "year": 2022,
+        "coef": -0.224,
+        "se": 0.15
+      },
+      {
+        "year": 2023,
+        "coef": 0.088,
+        "se": 0.145
+      },
+      {
+        "year": 2024,
+        "coef": 0.465,
+        "se": 0.154
+      },
+      {
+        "year": 2025,
+        "coef": 0.638,
+        "se": 0.169
+      },
+      {
+        "year": 2026,
+        "coef": 0.885,
+        "se": 0.186
+      }
+    ],
+    "checks": [
+      {
+        "spec": "no controls",
+        "estimate": 0.519,
+        "se": 0.142,
+        "p": 0.0003,
+        "n_fsa": 617
+      },
+      {
+        "spec": "province controls",
+        "estimate": 0.359,
+        "se": 0.107,
+        "p": 0.0008,
+        "n_fsa": 617
+      },
+      {
+        "spec": "province controls, population-weighted",
+        "estimate": 0.243,
+        "se": 0.086,
+        "p": 0.0049,
+        "n_fsa": 617
+      }
+    ]
+  },
+  "early_warning": {
+    "target": "FSA in the top 20% of rate increases",
+    "n": 1544,
+    "cv_auc": {
+      "logistic": 0.801,
+      "gradient_boosting": 0.804
+    },
+    "province_holdout_auc": {
+      "NL": 0.661,
+      "NS": 0.605,
+      "NB": 0.756,
+      "QC": 0.726,
+      "ON": 0.631,
+      "MB": 0.78,
+      "SK": 0.881,
+      "AB": 0.779,
+      "BC": 0.685
+    },
+    "top_features": [
+      {
+        "label": "Baseline insolvency rate",
+        "importance": 0.1679
+      },
+      {
+        "label": "Owners with a mortgage (%)",
+        "importance": 0.0824
+      },
+      {
+        "label": "Median household income ($)",
+        "importance": 0.0598
+      },
+      {
+        "label": "Immigrants (%)",
+        "importance": 0.0369
+      },
+      {
+        "label": "Unemployment rate 2021 (%)",
+        "importance": 0.0364
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+# downloaded and derived data: rebuild with python run_all.py
+data/
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+# private notes
+reports/resume_bullets.md
