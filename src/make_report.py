@@ -29,9 +29,22 @@ h2{font-size:12.6pt;line-height:1.22;color:#0b3444;margin:17px 0 5px;break-after
 .front{display:grid;grid-template-columns:1fr 57mm;gap:8mm}.box{background:#eef4f5;padding:9px 13px 7px;margin-bottom:11px;font-size:9.2pt;line-height:1.42}.box b.t{display:block;font-size:10pt;color:#0b3444;margin-bottom:4px}.box ul{margin:0;padding-left:14px}.box li{margin-bottom:5px}
 .side{font-size:8.3pt;line-height:1.38}.side h3{font-size:9pt;color:#0b3444;margin:0 0 4px;border-bottom:1.5px solid #0b3444;padding-bottom:3px}.side h3:not(:first-child){margin-top:13px}.side p{margin:0 0 4px}
 table{border-collapse:collapse;width:100%;font-size:8.3pt;line-height:1.3;font-variant-numeric:tabular-nums}th{text-align:right;font-weight:600;color:#43545d;border-bottom:1px solid #0b3444;padding:3px 4px;vertical-align:bottom}td{text-align:right;padding:3px 4px;border-bottom:.5px solid #d5dee1}th:first-child,td:first-child{text-align:left;padding-left:0}tr.sum td{font-weight:700}
+.refs th,.refs td{text-align:left;vertical-align:top}.refs a{color:#0b5c7a}.refs td:last-child{white-space:nowrap}
 figure{margin:9px 0 12px;break-inside:avoid}.ex{font-size:9.3pt;font-weight:700;color:#0b3444;border-top:1.5px solid #0b3444;padding-top:4px;margin-bottom:5px}.src{font-size:7.4pt;line-height:1.35;color:#5d6b75;margin-top:4px}figure img{display:block;width:100%}
 ol,ul{margin:0 0 8px;padding-left:17px}li{margin-bottom:4px}.fine{font-size:8pt;line-height:1.42;color:#3d4a52}
 """
+
+
+SOURCES = [   # publisher and dataset, link, what it is used for, period covered
+    ("Office of the Superintendent of Bankruptcy, insolvency filings by postal area", "https://open.canada.ca/data/en/dataset/34e547e9-8e2f-472c-829b-c3c9d2396555", "Bankruptcies and consumer proposals", "Jan 2019 – Oct 2026, monthly"),
+    ("Statistics Canada, 2021 Census Profile (98-401-X2021013)", "https://www150.statcan.gc.ca/n1/en/catalogue/98-401-X2021013", "Adults, mortgages, income, new homes and other traits by postal area", "2021"),
+    ("Statistics Canada, population estimates, provinces (17-10-0005)", "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1710000501", "Rates by province and for Canada", "To July 2026"),
+    ("Statistics Canada, population estimates, census divisions (17-10-0152)", "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1710015201", "Adult share when updating postal areas", "To July 2025"),
+    ("Statistics Canada, population estimates, municipalities (17-10-0155)", "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1710015501", "Growth when updating postal areas", "To July 2025"),
+    ("Statistics Canada, Labour Force Survey (14-10-0287)", "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1410028701", "Unemployment rate by province", "Jan 2019 – Oct 2026, monthly"),
+    ("Statistics Canada, postal area boundaries (92-179-X2021001)", "https://www150.statcan.gc.ca/n1/en/catalogue/92-179-X2021001", "Maps", "2021"),
+    ("Bank of Canada, target overnight rate (V39079)", "https://www.bankofcanada.ca/valet/observations/V39079/csv", "Policy rate in Exhibit 1", "Jan 2019 – Oct 2026"),
+]
 
 
 def pct(x, d=0):
@@ -77,7 +90,8 @@ def build_html(r: dict, prov: dict) -> str:
     rows = "".join(
         f"<tr><td>{NAMES[k]}</td><td>{v['rate_base']:.2f}</td><td>{v['rate_latest']:.2f}</td><td>{num(v['bankruptcy_rate_latest'] - v['bankruptcy_rate_base'])}</td>"
         f"<td>{num(v['proposal_rate_latest'] - v['proposal_rate_base'])}</td><td>{v['unemployment_base']:.1f}% → {v['unemployment_latest']:.1f}%</td></tr>" for k, v in prov.items())
-    top = [t for t in r["top10"]]
+    top = r["top10"]
+    refs = "".join(f'<tr><td><a href="{u}">{n}</a></td><td>{use}</td><td>{period}</td></tr>' for n, u, use, period in SOURCES)
     new = sum(t["new_homes_pct"] > 2 * r["median_new_homes_pct"] for t in top)
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>{QUESTION}</title><style>{CSS}</style>
 <div class="mast"><b>HOUSEHOLD CREDIT RESEARCH</b><span>Canada | {dt.date.today():%B %-d, %Y}</span></div>
@@ -98,6 +112,7 @@ def build_html(r: dict, prov: dict) -> str:
 {''.join(f"<tr><td>{NAMES[k].replace('Newfoundland and Labrador', 'Nfld. and Labrador').replace('Prince Edward Island', 'P.E.I.')}</td><td>{v['rate_base']:.2f}</td><td>{v['rate_latest']:.2f}</td><td>{pct(v['rate_pct_change'])}</td></tr>" for k, v in prov.items())}</table>
 <p style="margin-top:5px">Latest: {latest}.</p>
 <h3>What counts as a filing</h3><p><b>Bankruptcy:</b> assets are given up and most debts are cleared.</p><p><b>Consumer proposal:</b> a legal deal to repay part of the debt. It is now {nat['proposal_share_latest']:.0f}% of filings, up from {nat['proposal_share_baseline']:.0f}% in 2019.</p>
+<h3>Data</h3><p>OSB, Statistics Canada, Bank of Canada. Full list on the last page.</p>
 <h3>Author</h3><p>Alan Qiao<br>Independent research<br>alanqiao.com</p>
 </div></div>
 
@@ -137,8 +152,11 @@ f"author’s calculations, {ew['n']:,} postal areas. Target: the 20% of areas wi
 <h2>8. What would change our view</h2>
 <ul><li>The mortgage gap staying positive for another year after allowing for new housing.</li><li>The national rate passing {nat['rate_base']:.2f}, its 2019 level. At the current pace that is possible within a year or two.</li><li>Population estimates by postal area, which would show how much of the suburban rise is real.</li></ul>
 
-<h2>Data, method and limits</h2><div class="fine">
-<p><b>Data.</b> Monthly consumer filings by forward sortation area (the first three characters of a postal code) from the OSB, January 2019 to October 2026; 2021 Census; Statistics Canada population estimates of July 1 and Labour Force Survey; Bank of Canada policy rate. “Adults” means residents aged 15 and over, the age break available by postal area. Using 18 and over moves each province’s change by about one point or less.</p>
+<h2>Data sources</h2>
+<table class="refs"><tr><th>Source (linked)</th><th>Used for</th><th>Period used</th></tr>{refs}</table>
+<p class="src">All sources are public. Population by postal area after 2021 is the author’s estimate, not an official figure.</p>
+<h2>Method and limits</h2><div class="fine">
+<p><b>Definitions.</b> A postal area is a forward sortation area, the first three characters of a postal code. “Adults” means residents aged 15 and over, the age break available by postal area. Using 18 and over moves each province’s change by about one point or less.</p>
 <p><b>Population.</b> Provincial and national rates use official estimates to July 2026. Postal areas have none after the census, so each area’s 2021 count grows at the pace of the municipalities it covers (estimates to July 2025), then at its province’s pace. Growth inside a municipality is assumed even, which understates new suburbs.</p>
 <p><b>Mortgage comparison.</b> Difference-in-differences between the top and bottom fifth of postal areas by share of owners with a mortgage, 2019 vs 2023 onward, leaving out 2020–2022. {r['n_fsa']:,} areas with at least {config.MIN_ADULT_POP:,} adults are in the panel. 2019 is the only normal year before the rate increases, so we cannot check whether the groups were already on different paths. Results are associations, not effects.</p>
 <p><b>Limits.</b> Filings are counted where the debtor lives; they are not loan defaults. Small areas swing on a few filings. OSB may revise recent months.</p>
