@@ -77,6 +77,7 @@ def main(path: Path | None = None, out_path: Path = config.INTERIM / "census_fsa
     wide["pop_15plus"] = wide["pop_total"] - wide["pop_0_14"]
     wide["renter_pct"] = 100 * wide["hh_renter"] / wide["hh_tenure_total"]
     wide["immigrant_pct"] = 100 * wide["immigrants"] / wide["immig_total"]
+    wide["new_homes_pct"] = 100 * wide["homes_new"] / wide["homes_total"]   # built 2016-2021
     wide["province"] = wide["fsa"].str[0].map(config.FSA_PROVINCE)
 
     print(f"  census rows: {len(wide):,} FSAs")

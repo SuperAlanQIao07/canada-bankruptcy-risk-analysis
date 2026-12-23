@@ -44,6 +44,15 @@ FSA_BOUNDARY_URL = ("https://www12.statcan.gc.ca/census-recensement/2021/geo/sip
 FSA_BOUNDARY_API = ("https://geo.statcan.gc.ca/geo_wa/rest/services/2021/"
                     "Cartographic_boundary_files/MapServer/14")
 
+# Postal areas get no population estimate after the census, so src/parse_population.py updates the
+# 2021 count with the growth of the municipalities each area lies in.
+# StatCan Web Data Service: https://www.statcan.gc.ca/en/developers/wds
+WDS_API = "https://www150.statcan.gc.ca/t1/wds/rest"
+POP_TABLES = {"province": 17100005, "cd": 17100152, "csd": 17100155}   # July 1 estimates, 2021 boundaries
+CSD_BOUNDARY_API = ("https://geo.statcan.gc.ca/geo_wa/rest/services/2021/"
+                    "Cartographic_boundary_files/MapServer/9")
+UNEMPLOYMENT_TABLE = 14100287   # Labour Force Survey, monthly, seasonally adjusted
+
 # 4. Bank of Canada Valet API: target for the overnight rate (policy rate).
 BOC_POLICY_RATE_URL = "https://www.bankofcanada.ca/valet/observations/V39079/csv"
 
@@ -73,14 +82,21 @@ CENSUS_VARS = {
     "dwelling_value_median": "Median value of dwellings ($)",
     "immig_total": "Total - Immigrant status and period of immigration for the population in private households - 25% sample data",
     "immigrants": "Immigrants",
+    "homes_total": "Total - Occupied private dwellings by period of construction - 25% sample data",
+    "homes_new": "2016 to 2021",
 }
 
 # Features used in the driver regression and the early-warning model.
 FEATURES = [
     "owner_mortgage_pct", "owner_burden30_pct", "tenant_burden30_pct", "renter_pct",
     "hh_income_median", "low_income_pct", "unemployment_rate", "dwelling_value_median",
-    "median_age", "immigrant_pct",
+    "median_age", "immigrant_pct", "new_homes_pct",
 ]
+
+SGC_PROVINCE = {
+    "10": "NL", "11": "PE", "12": "NS", "13": "NB", "24": "QC", "35": "ON", "46": "MB", "47": "SK",
+    "48": "AB", "59": "BC", "60": "YT", "61": "NT/NU", "62": "NT/NU",
+}
 
 FSA_PROVINCE = {
     "A": "NL", "B": "NS", "C": "PE", "E": "NB", "G": "QC", "H": "QC", "J": "QC",

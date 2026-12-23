@@ -1,12 +1,13 @@
 feature,importance,label
-rate_base,0.1679,Baseline insolvency rate
-owner_mortgage_pct,0.0824,Owners with a mortgage (%)
-hh_income_median,0.0598,Median household income ($)
-immigrant_pct,0.0369,Immigrants (%)
-unemployment_rate,0.0364,Unemployment rate 2021 (%)
-renter_pct,0.0337,Renter households (%)
-owner_burden30_pct,0.0299,Owners spending 30%+ on housing (%)
-low_income_pct,0.0297,Low-income rate (%)
-tenant_burden30_pct,0.0155,Renters spending 30%+ on housing (%)
-median_age,0.0127,Median age
-dwelling_value_median,0.0095,Median dwelling value ($)
+rate_base,0.2362,Baseline insolvency rate
+hh_income_median,0.0326,Median household income ($)
+owner_mortgage_pct,0.0305,Owners with a mortgage (%)
+new_homes_pct,0.0298,Homes built 2016-2021 (%)
+unemployment_rate,0.0157,Unemployment rate 2021 (%)
+immigrant_pct,0.0147,Immigrants (%)
+renter_pct,0.0144,Renter households (%)
+owner_burden30_pct,0.0043,Owners spending 30%+ on housing (%)
+low_income_pct,0.003,Low-income rate (%)
+tenant_burden30_pct,0.0012,Renters spending 30%+ on housing (%)
+median_age,0.0009,Median age
+dwelling_value_median,0.0002,Median dwelling value ($)

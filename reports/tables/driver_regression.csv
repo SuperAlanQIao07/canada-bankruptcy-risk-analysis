@@ -1,11 +1,12 @@
 ,coef,se,p,label
-median_age,-0.2241,0.0557,0.0001,Median age
-dwelling_value_median,-0.1921,0.0591,0.0011,Median dwelling value ($)
-hh_income_median,-0.061,0.0763,0.424,Median household income ($)
-low_income_pct,-0.0551,0.0688,0.4235,Low-income rate (%)
-renter_pct,0.0196,0.0599,0.7434,Renter households (%)
-owner_burden30_pct,0.0482,0.0751,0.5211,Owners spending 30%+ on housing (%)
-unemployment_rate,0.0602,0.066,0.3616,Unemployment rate 2021 (%)
-owner_mortgage_pct,0.1316,0.0592,0.0262,Owners with a mortgage (%)
-tenant_burden30_pct,0.1764,0.0485,0.0003,Renters spending 30%+ on housing (%)
-immigrant_pct,0.2003,0.0656,0.0022,Immigrants (%)
+owner_mortgage_pct,-0.188,0.0497,0.0002,Owners with a mortgage (%)
+median_age,-0.1854,0.0551,0.0008,Median age
+dwelling_value_median,-0.1667,0.0573,0.0036,Median dwelling value ($)
+owner_burden30_pct,-0.0276,0.071,0.6973,Owners spending 30%+ on housing (%)
+low_income_pct,-0.0101,0.0655,0.8768,Low-income rate (%)
+renter_pct,0.0256,0.0565,0.6512,Renter households (%)
+hh_income_median,0.047,0.07,0.5021,Median household income ($)
+tenant_burden30_pct,0.0572,0.0459,0.2129,Renters spending 30%+ on housing (%)
+unemployment_rate,0.0638,0.0596,0.2848,Unemployment rate 2021 (%)
+immigrant_pct,0.221,0.0569,0.0001,Immigrants (%)
+new_homes_pct,0.4306,0.0547,0.0,Homes built 2016-2021 (%)

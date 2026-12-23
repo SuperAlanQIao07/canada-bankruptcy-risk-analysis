@@ -13,6 +13,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.dates as mdates
+import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -30,10 +31,11 @@ from . import config
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 # Colours (validated default palette from the dataviz guide)
-BLUE, ORANGE, GRAY = "#257de0", "#f47230", "#8a8a8a"
+BLUE, ORANGE, GRAY, RED = "#257de0", "#f47230", "#8a8a8a", "#d9483b"
 TEXT, TEXT2, GRID = "#191919", "#666666", "#e6e6e6"
-SEQ = ["#84b9f3", "#519ced", "#257de0", "#1b64be", "#0f4a96"]           # ordinal blue, 5 steps
 DIVERGING = "RdBu_r"                                                      # blue (fall) <-> red (rise)
+PROVINCE_NAMES = {"BC": "British Columbia", "AB": "Alberta", "SK": "Saskatchewan", "MB": "Manitoba", "ON": "Ontario", "QC": "Quebec",
+                  "NB": "New Brunswick", "NS": "Nova Scotia", "PE": "Prince Edward Island", "NL": "Newfoundland and Labrador"}
 LABELS = {
     "owner_mortgage_pct": "Owners with a mortgage (%)",
     "owner_burden30_pct": "Owners spending 30%+ on housing (%)",
@@ -45,6 +47,7 @@ LABELS = {
     "dwelling_value_median": "Median dwelling value ($)",
     "median_age": "Median age",
     "immigrant_pct": "Immigrants (%)",
+    "new_homes_pct": "Homes built 2016-2021 (%)",
     "rate_base": "Baseline insolvency rate",
 }
 
@@ -71,6 +74,11 @@ def save(fig, name: str) -> str:
     return f"figures/{name}"
 
 
+def rate_change(base: float, latest: float) -> dict:
+    return {"rate_base": round(float(base), 2), "rate_latest": round(float(latest), 2),
+            "rate_pct_change": round(100 * (float(latest) / float(base) - 1), 1)}
+
+
 def load():
     p = config.PROCESSED
     month = pd.read_parquet(p / "fsa_month.parquet")
@@ -80,12 +88,14 @@ def load():
     census = pd.read_parquet(config.INTERIM / "census_fsa.parquet")
     month["month_start"] = pd.to_datetime(month["month_start"])
     nat["month_start"] = pd.to_datetime(nat["month_start"])
+    prov = pd.read_parquet(p / "province_month.parquet")
+    prov["month_start"] = pd.to_datetime(prov["month_start"])
     change = change.merge(census[["fsa", *config.FEATURES]], on="fsa", how="left")
     # DuckDB does not guarantee row order; sort so the cross-validation folds are the same every run
     month = month.sort_values(["fsa", "month_start"], ignore_index=True)
     change = change.sort_values("fsa", ignore_index=True)
     nat = nat.sort_values("month_start", ignore_index=True)
-    return month, change, nat, windows, census
+    return month, change, nat, prov, windows, census
 
 
 # ---------------------------------------------------------------------------
@@ -97,7 +107,7 @@ def national_trend(nat: pd.DataFrame, res: dict) -> None:
     fig, (a1, a2) = plt.subplots(2, 1, figsize=(9, 6), sharex=True, gridspec_kw={"height_ratios": [2.2, 1]})
     a1.plot(nat.month_start, nat.rate_3m, color=BLUE, lw=2)
     style(a1, "Consumer insolvencies per 1,000 adults (annualised, 3-month average)",
-          "Bankruptcies + consumer proposals, FSAs with 2,000+ adults")
+          "Bankruptcies + consumer proposals; residents aged 15+, StatCan estimates updated every July")
     a2.step(nat.month_start, nat.policy_rate, where="post", color=ORANGE, lw=2)
     style(a2, "Bank of Canada policy rate (%)")
     for ax in (a1, a2):
@@ -117,6 +127,7 @@ def national_trend(nat: pd.DataFrame, res: dict) -> None:
         "filings_baseline_year": int(base),
         "filings_latest_12m": int(latest),
         "pct_change": round(100 * (latest / base - 1), 1) if base else None,
+        **rate_change(nat[nat.month_start.dt.year == config.BASELINE_YEAR].consumer_rate_ann.mean(), nat.tail(12).consumer_rate_ann.mean()),
         "proposal_share_baseline": round(100 * nat[nat.month_start.dt.year == config.BASELINE_YEAR]["consumer_proposals"].sum() / base, 1) if base else None,
         "proposal_share_latest": round(100 * nat.tail(12)["consumer_proposals"].sum() / latest, 1) if latest else None,
     }
@@ -127,31 +138,53 @@ def national_trend(nat: pd.DataFrame, res: dict) -> None:
 # ---------------------------------------------------------------------------
 def biggest_risers(change: pd.DataFrame, res: dict) -> None:
     cols = ["fsa", "province", "pop_15plus", "n_base", "n_latest", "rate_base", "rate_latest", "rate_change",
-            "owner_mortgage_pct", "hh_income_median"]
+            "owner_mortgage_pct", "new_homes_pct"]
     top = change.sort_values("rate_change", ascending=False)[cols].head(20)
     top.round(2).to_csv(TABLES / "top20_fsa_rate_change.csv", index=False)
     res["top10"] = top.head(10).round(2).to_dict(orient="records")
+    est = change[change.new_homes_pct < 5].sort_values("rate_change", ascending=False)[cols].head(8)
+    res["top_established"] = est.round(2).to_dict(orient="records")
+    res["median_new_homes_pct"] = round(float(change.new_homes_pct.median()), 1)
 
-    prov = (change.groupby("province")
-            .agg(fsas=("fsa", "count"), n_base=("n_base", "sum"), n_latest=("n_latest", "sum"), pop=("pop_15plus", "sum"))
-            .assign(rate_base=lambda d: 1000 * d.n_base / d["pop"], rate_latest=lambda d: 1000 * d.n_latest / d["pop"])
-            .assign(pct_change=lambda d: 100 * (d.n_latest / d.n_base - 1))
-            .sort_values("pct_change", ascending=False))
-    prov.round(2).to_csv(TABLES / "province_change.csv")
-    res["province"] = prov.round(1).reset_index().to_dict(orient="records")
     res["n_fsa"] = int(len(change))
     res["share_fsa_up"] = round(100 * (change.rate_change > 0).mean(), 1)
 
-    # Bar chart of the 15 biggest increases
-    t = top.head(15).iloc[::-1]
-    fig, ax = plt.subplots(figsize=(8, 6))
-    ax.barh(t.fsa + " (" + t.province + ")", t.rate_change, color=BLUE, height=0.6)
-    for y, v in enumerate(t.rate_change):
-        ax.text(v, y, f" +{v:.1f}", va="center", fontsize=8, color=TEXT)
-    style(ax, "FSAs with the largest rise in consumer insolvency rate",
-          f"Change in filings per 1,000 adults: {config.BASELINE_YEAR} vs latest 12 months")
-    ax.grid(axis="x", color=GRID); ax.grid(axis="y", visible=False)
-    res["figures"]["top_risers"] = save(fig, "02_top_risers.png")
+
+def provinces(prov: pd.DataFrame, res: dict) -> None:
+    """Rates by province, split into bankruptcies and proposals, next to unemployment over the same months."""
+    base, latest = prov[prov.month_start.dt.year == config.BASELINE_YEAR], prov[prov.month_start > prov.month_start.max() - pd.DateOffset(months=12)]
+    b, l = (d.groupby("province").agg(bk=("bankruptcies", "sum"), pr=("proposals", "sum"), pop=("pop_15plus", "mean")) for d in (base, latest))
+    out = pd.DataFrame({"n_base": b.bk + b.pr, "n_latest": l.bk + l.pr, "pop_base": b["pop"], "pop_latest": l["pop"],
+                        "rate_base": 1000 * (b.bk + b.pr) / b["pop"], "rate_latest": 1000 * (l.bk + l.pr) / l["pop"],
+                        "bankruptcy_rate_base": 1000 * b.bk / b["pop"], "bankruptcy_rate_latest": 1000 * l.bk / l["pop"],
+                        "proposal_rate_base": 1000 * b.pr / b["pop"], "proposal_rate_latest": 1000 * l.pr / l["pop"]})
+    out.insert(0, "rate_pct_change", 100 * (out.rate_latest / out.rate_base - 1))
+    u = pd.read_csv(config.RAW / "population" / "unemployment.csv", dtype={"code": str}, parse_dates=["date"])
+    u["province"] = u.code.map(config.SGC_PROVINCE)
+    out["unemployment_base"] = u[u.date.isin(base.month_start)].groupby("province").value.mean()
+    out["unemployment_latest"] = u[u.date.isin(latest.month_start)].groupby("province").value.mean()
+    out = out.sort_values("rate_pct_change", ascending=False)
+    out.round(2).to_csv(TABLES / "province_change.csv")
+    res["province"] = out.round(2).reset_index().to_dict(orient="records")
+    big = out[out.index.isin(PROVINCE_NAMES)]   # the ten provinces; territories have too few filings
+    t = big.iloc[::-1]
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.barh([PROVINCE_NAMES[p] for p in t.index], t.rate_pct_change, color=np.where(t.rate_pct_change > 0, RED, BLUE), height=0.62)
+    for y, (v, a, b) in enumerate(zip(t.rate_pct_change, t.rate_base, t.rate_latest)):
+        ax.text(v + (0.8 if v > 0 else -0.8), y, f"{v:+.0f}%", va="center", ha="left" if v > 0 else "right", fontsize=10, color=TEXT, fontweight="bold")
+        ax.text(1.02, y, f"{a:.1f} → {b:.1f}", va="center", fontsize=10, color=TEXT2, transform=ax.get_yaxis_transform())
+    ax.text(1.02, len(t) - 0.35, "per 1,000", fontsize=9, color=TEXT2, transform=ax.get_yaxis_transform())
+    ax.axvline(0, color="#8a8a8a", lw=1)
+    ax.set_xlim(-46, 38); ax.set_xticks([]); ax.grid(visible=False)
+    for side in ax.spines.values():
+        side.set_visible(False)
+    ax.tick_params(length=0, labelsize=10, labelcolor=TEXT)
+    res["figures"]["provinces"] = save(fig, "02_provinces.png")
+    res["province_links"] = {
+        "n": int(len(big)),
+        "corr_start_rate": round(float(big.rate_base.corr(big.rate_pct_change)), 2),
+        "corr_unemployment_change": round(float((big.unemployment_latest - big.unemployment_base).corr(big.rate_pct_change)), 2),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -186,21 +219,18 @@ def drivers(change: pd.DataFrame, res: dict) -> None:
 # ---------------------------------------------------------------------------
 # 4. Mortgage exposure: quintile trends + difference-in-differences event study
 # ---------------------------------------------------------------------------
-def did_checks(y2: pd.DataFrame, month: pd.DataFrame) -> list[dict]:
-    """The pooled DiD as one before/after difference per FSA, then with province controls
-    (each province gets its own change over time) and with adult-population weights."""
-    traits = month.drop_duplicates("fsa").set_index("fsa")[["province", "pop_15plus"]]
-    d = y2.groupby(["fsa", "high", "post"]).rate.mean().unstack("post").dropna().reset_index("high")
-    d["change"] = d[1] - d[0]
-    d = d.join(traits)
+def did_checks(change: pd.DataFrame, high: pd.Series) -> list[dict]:
+    """One before/after difference per FSA, high minus low mortgage: alone, with province controls
+    (each province gets its own change over time) and with adult-population weights as well."""
+    d = change.merge(high.rename("high"), left_on="fsa", right_index=True).dropna(subset=["change"])
     rows = []
     for name, rhs, weighted in [("no controls", "high", False), ("province controls", "high + C(province)", False),
-                                ("province controls, population-weighted", "high + C(province)", True)]:
+                                ("province controls, population-weighted", "high + C(province)", True),
+                                ("province and new-home controls", "high + C(province) + new_homes_pct", False)]:
         w = d.pop_15plus if weighted else np.ones(len(d))
         m = smf.wls(f"change ~ {rhs}", data=d, weights=w).fit(cov_type="HC1")
         rows.append({"spec": name, "estimate": round(float(m.params["high"]), 3), "se": round(float(m.bse["high"]), 3),
                      "p": round(float(m.pvalues["high"]), 4), "n_fsa": int(m.nobs)})
-    pd.DataFrame(rows).to_csv(TABLES / "did_robustness.csv", index=False)
     return rows
 
 
@@ -210,25 +240,6 @@ def mortgage_exposure(month: pd.DataFrame, census: pd.DataFrame, res: dict) -> N
     fsas["q"] = pd.qcut(fsas.owner_mortgage_pct, config.QUANTILES, labels=False) + 1
     m = m.merge(fsas[["fsa", "q"]], on="fsa")
     m["year"] = m.month_start.dt.year
-
-    # quintile series indexed to the baseline year (=100)
-    qs = (m.groupby(["q", "month_start"]).apply(lambda g: 1000 * 12 * g.consumer_total.sum() / g.pop_15plus.sum(), include_groups=False)
-          .rename("rate").reset_index())
-    qs["rate"] = qs.groupby("q")["rate"].transform(lambda s: s.rolling(6, min_periods=1).mean())
-    base = qs[qs.month_start.dt.year == config.BASELINE_YEAR].groupby("q")["rate"].mean()
-    qs["index"] = 100 * qs.rate / qs.q.map(base)
-    fig, ax = plt.subplots(figsize=(9, 5))
-    for q in range(1, config.QUANTILES + 1):
-        s = qs[qs.q == q]
-        ax.plot(s.month_start, s["index"], color=SEQ[q - 1], lw=2, label=f"Q{q}")
-        ax.text(s.month_start.iloc[-1], s["index"].iloc[-1], f"  Q{q}", color=TEXT, fontsize=8, va="center")
-    ax.axhline(100, color="#bdbdbd", lw=1)
-    ax.axvline(pd.Timestamp(config.HIKE_START), color=GRAY, lw=1, ls="--")
-    ax.text(pd.Timestamp(config.HIKE_START), ax.get_ylim()[1], " first hike", color=TEXT2, fontsize=8, va="top")
-    style(ax, "Insolvency rate by mortgage exposure, indexed to 2019 = 100",
-          "FSAs in fifths by % of owners with a mortgage (2021 census), Q1 lowest to Q5 highest; 6-month average")
-    ax.xaxis.set_major_locator(mdates.YearLocator()); ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
-    res["figures"]["mortgage_quintiles"] = save(fig, "04_mortgage_quintiles.png")
 
     # Event study on FSA-year panel: rate_iy = a_i + g_y + sum_k b_k * HighMortgage_i * 1[y=k]
     # High = top quintile, comparison = bottom quintile; 2019 is the reference year.
@@ -265,8 +276,58 @@ def mortgage_exposure(month: pd.DataFrame, census: pd.DataFrame, res: dict) -> N
         "baseline_rate_low": round(float(pre_gap.get(0, np.nan)), 2),
         "n_fsa": int(y2.fsa.nunique()),
         "event_study": est.round(3).to_dict(orient="records"),
-        "checks": did_checks(y2, month),
     }
+
+    # Three outcomes: the 2023+ average, the latest 12 months only, and the 2023+ average with population
+    # frozen at the 2021 census, which shows how much of the gap was really population growth.
+    high = fsas[fsas.q.isin([1, config.QUANTILES])].set_index("fsa").q.eq(config.QUANTILES).astype(int)
+    info = month.drop_duplicates("fsa")[["fsa", "province", "pop_15plus"]].merge(census[["fsa", "new_homes_pct"]], on="fsa")
+    end = month.month_start.max()
+    yearly = y2.groupby(["fsa", "post"]).rate.mean().unstack("post")
+    froz = m[m.q.isin([1, config.QUANTILES])].merge(census[["fsa", "pop_15plus"]].rename(columns={"pop_15plus": "pop21"}), on="fsa")
+    froz["rate"] = 12000 * froz.consumer_total / froz.pop21
+    fy = froz[froz.year.isin(y2.year.unique())].groupby(["fsa", "year"]).rate.mean().reset_index()
+    fy = fy.assign(post=(fy.year > config.BASELINE_YEAR).astype(int)).groupby(["fsa", "post"]).rate.mean().unstack("post")
+    outcomes = {"checks": yearly[1] - yearly[0],
+                "checks_latest_12m": window_rates(month, end) - window_rates(month, pd.Timestamp(config.BASELINE_YEAR, 12, 1)),
+                "checks_population_frozen_2021": fy[1] - fy[0]}
+    for key, ch in outcomes.items():
+        res["did"][key] = did_checks(info.assign(change=info.fsa.map(ch)), high)
+
+    # The same result as a size: how far each fifth sits above or below the average rate
+    w = month.merge(fsas[["fsa", "q"]], on="fsa")
+    lvl = {}
+    for name, sel in [("base", w.month_start.dt.year == config.BASELINE_YEAR), ("latest", w.month_start > w.month_start.max() - pd.DateOffset(months=12))]:
+        t = w[sel].groupby("q")[["consumer_total", "pop_15plus"]].sum()
+        rate = 12000 * t.consumer_total / t.pop_15plus
+        avg = 12000 * t.consumer_total.sum() / t.pop_15plus.sum()
+        lvl[name] = {"average": round(float(avg), 2), "high": round(float(rate[config.QUANTILES]), 2), "low": round(float(rate[1]), 2),
+                     "high_vs_average_pct": round(float(100 * (rate[config.QUANTILES] / avg - 1)), 1),
+                     "low_vs_average_pct": round(float(100 * (rate[1] / avg - 1)), 1)}
+    res["did"]["levels"] = lvl
+    table = []
+    for key in outcomes:
+        for c in res["did"][key]:
+            c["pct_of_average"] = round(100 * c["estimate"] / lvl["base"]["average"], 1)
+            table.append({"outcome": key.replace("checks_", "").replace("checks", "2023_onward"), **c})
+    pd.DataFrame(table).to_csv(TABLES / "did_robustness.csv", index=False)
+
+    c0, c1 = res["did"]["checks_population_frozen_2021"], res["did"]["checks"]
+    steps = [("Population frozen at the 2021 census", c0[0]), ("Population updated to 2026", c1[0]),
+             ("… and compared within provinces", c1[1]), ("… and allowing for new housing", c1[3])]
+    fig, ax = plt.subplots(figsize=(8, 3.3))
+    ax.axvline(0, color="#8a8a8a", lw=1)
+    for y, (name, c) in enumerate(reversed(steps)):
+        clear = c["p"] < 0.05
+        ax.plot([c["estimate"] - 1.96 * c["se"], c["estimate"] + 1.96 * c["se"]], [y, y], color=BLUE if clear else "#b9b9b9", lw=3, solid_capstyle="round")
+        ax.plot(c["estimate"], y, "o", color=BLUE if clear else GRAY, ms=10)
+        ax.text(c["estimate"], y + 0.2, f"{c['estimate']:+.2f}", ha="center", fontsize=10, color=TEXT, fontweight="bold")
+    ax.set_yticks(range(len(steps)), [n for n, _ in reversed(steps)]); ax.set_ylim(-0.5, len(steps) - 0.4)
+    ax.set_xlabel("Extra change in filings per 1,000 adults, high- minus low-mortgage areas (95% interval)", fontsize=9, color=TEXT2)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.tick_params(length=0, labelsize=10, labelcolor=TEXT); ax.grid(axis="x", color=GRID); ax.set_axisbelow(True)
+    res["figures"]["mortgage_gap"] = save(fig, "04_mortgage_gap.png")
 
     fig, ax = plt.subplots(figsize=(8, 4.5))
     ax.axhline(0, color="#bdbdbd", lw=1)
@@ -281,21 +342,40 @@ def mortgage_exposure(month: pd.DataFrame, census: pd.DataFrame, res: dict) -> N
 # ---------------------------------------------------------------------------
 # 5. Early-warning model: which FSAs end up in the top quintile of increases?
 # ---------------------------------------------------------------------------
-def early_warning(change: pd.DataFrame, res: dict) -> None:
-    feats = config.FEATURES + ["rate_base"]
-    d = change.dropna(subset=feats + ["rate_change"]).copy()
-    d["target"] = (d.rate_change >= d.rate_change.quantile(0.8)).astype(int)
-    X, yv = d[feats].values, d.target.values
-    cv = StratifiedKFold(5, shuffle=True, random_state=42)
-    models = {
+def window_rates(month: pd.DataFrame, end: pd.Timestamp) -> pd.Series:
+    """Filings per 1,000 adults in the 12 months up to and including `end`."""
+    d = month[(month.month_start <= end) & (month.month_start > end - pd.DateOffset(months=12))].groupby("fsa")[["consumer_total", "pop_15plus"]].sum()
+    return 12000 * d.consumer_total / d.pop_15plus
+
+
+def top_fifth(x: pd.Series) -> pd.Series:
+    return (x >= x.quantile(0.8)).astype(int)
+
+
+def make_models() -> dict:
+    return {
         "logistic": make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)),
         "gradient_boosting": HistGradientBoostingClassifier(max_depth=3, learning_rate=0.05, max_iter=300, random_state=42),
     }
-    out = {}
+
+
+def early_warning(change: pd.DataFrame, month: pd.DataFrame, res: dict) -> None:
+    feats = config.FEATURES + ["rate_base"]
+    end = month.month_start.max()
+    year = pd.DateOffset(months=12)
+    r0, r1, r2, r3 = (window_rates(month, end - i * year) for i in range(4))
+    d = change.dropna(subset=feats + ["rate_change"]).copy()
+    d["target"] = top_fifth(d.rate_change)
+    X, yv = d[feats].values, d.target.values
+    cv = StratifiedKFold(5, shuffle=True, random_state=42)
+    models, out = make_models(), {}
     for name, mdl in models.items():
         p = cross_val_predict(mdl, X, yv, cv=cv, method="predict_proba")[:, 1]
         out[name] = round(float(roc_auc_score(yv, p)), 3)
         d[f"p_{name}"] = p
+    # Simple rules scored on the same target
+    rules = {"last_year_rise": d.fsa.map(r0 - r1), "low_2019_rate": -d.rate_base}
+    simple = {k: round(float(roc_auc_score(yv, v)), 3) for k, v in rules.items()}
     # Province-held-out check: train on other provinces, score one at a time (guards against geographic leakage)
     held = []
     for prov in d.province.dropna().unique():
@@ -304,18 +384,36 @@ def early_warning(change: pd.DataFrame, res: dict) -> None:
             continue
         mdl = models["gradient_boosting"].fit(d.loc[tr, feats], d.loc[tr, "target"])
         held.append((prov, roc_auc_score(d.loc[te, "target"], mdl.predict_proba(d.loc[te, feats])[:, 1])))
-    gb = models["gradient_boosting"].fit(X, yv)
-    imp = permutation_importance(gb, X, yv, n_repeats=20, random_state=42, scoring="roc_auc")
-    imp_df = pd.DataFrame({"feature": feats, "importance": imp.importances_mean}).sort_values("importance", ascending=False)
+    # Importance: how much AUC drops on areas left out of training when one feature is shuffled
+    drops = np.mean([permutation_importance(make_models()["gradient_boosting"].fit(X[a], yv[a]), X[b], yv[b], n_repeats=10,
+                                            random_state=42, scoring="roc_auc").importances_mean for a, b in cv.split(X, yv)], axis=0)
+    imp_df = pd.DataFrame({"feature": feats, "importance": drops}).sort_values("importance", ascending=False)
     imp_df["label"] = imp_df.feature.map(LABELS)
     imp_df.round(4).to_csv(TABLES / "early_warning_importance.csv", index=False)
     d[["fsa", "province", "rate_change", "target", "p_logistic", "p_gradient_boosting"]].to_csv(TABLES / "early_warning_scores.csv", index=False)
+
+    # Test on a later year: learn from last year's rises, then rank this year's before seeing them.
+    # Inputs are only what was known when each year began: census traits, the latest rate and the latest rise.
+    fcols = config.FEATURES + ["rate_now", "rise_now"]
+    frame = lambda nxt, now, before: (change.set_index("fsa")[config.FEATURES].assign(  # noqa: E731
+        rate_now=now, rise_now=now - before, y=top_fifth(nxt - now)).dropna())
+    train, test = frame(r1, r2, r3), frame(r0, r1, r2)
+    later = {}
+    for name, mdl in make_models().items():
+        later[name] = round(float(roc_auc_score(test.y, mdl.fit(train[fcols], train.y).predict_proba(test[fcols])[:, 1])), 3)
+    m0 = make_models()["logistic"].fit(train[config.FEATURES], train.y)
+    later["logistic_census_only"] = round(float(roc_auc_score(test.y, m0.predict_proba(test[config.FEATURES])[:, 1])), 3)
+    later["rule_last_year_rise"] = round(float(roc_auc_score(test.y, test.rise_now)), 3)
+    later["rule_last_year_fall"] = round(1 - later["rule_last_year_rise"], 3)
+    later["rule_highest_rate"] = round(float(roc_auc_score(test.y, test.rate_now)), 3)
     res["early_warning"] = {
         "target": "FSA in the top 20% of rate increases",
         "n": int(len(d)),
         "cv_auc": out,
+        "simple_rule_auc": simple,
         "province_holdout_auc": {p: round(a, 3) for p, a in held},
         "top_features": imp_df.head(5)[["label", "importance"]].round(4).to_dict(orient="records"),
+        "next_year_test": {"n": int(len(test)), "trained_on_rises_to": f"{end - year:%Y-%m}", "tested_on_rises_to": f"{end:%Y-%m}", "auc": later},
     }
 
 
@@ -336,34 +434,50 @@ def maps(change: pd.DataFrame, res: dict) -> None:
     code = next(c for c in g.columns if c.upper() in ("CFSAUID", "FSA", "CFSAUID21"))
     g = g.rename(columns={code: "fsa"}).merge(change[["fsa", "rate_change"]], on="fsa", how="left")
     lim = np.nanpercentile(np.abs(g.rate_change), 95)
+    base = config.BASELINE_YEAR
     for name, sel, title in [
         ("06_map_canada.png", g, "Change in consumer insolvency rate by FSA"),
-        ("07_map_toronto.png", g[g.fsa.str[0] == "M"], "Toronto (FSAs starting with M)"),
+        ("07_map_toronto.png", g[g.fsa.str[0] == "M"], "Toronto: change in consumer insolvency rate by postal area"),
     ]:
-        fig, ax = plt.subplots(figsize=(10, 7) if name.endswith("canada.png") else (8, 7))
-        sel.plot(column="rate_change", cmap=DIVERGING, vmin=-lim, vmax=lim, ax=ax, linewidth=0.1, edgecolor="white",
+        fig, ax = plt.subplots(figsize=(10, 7) if name.endswith("canada.png") else (9, 5.4))
+        toronto = name.endswith("toronto.png")
+        big = 14 if toronto else 11
+        sel.plot(column="rate_change", cmap=DIVERGING, vmin=-lim, vmax=lim, ax=ax, linewidth=0.3, edgecolor="white",
                  legend=True, legend_kwds={"label": "Change per 1,000 adults", "shrink": 0.6},
-                 missing_kwds={"color": "#efefef"})
+                 missing_kwds={"color": "#e2e2e2"})
+        bar = fig.axes[-1]
+        bar.tick_params(labelsize=big); bar.yaxis.label.set_size(big)
+        if toronto:
+            for _, t in sel.nlargest(3, "rate_change").iterrows():
+                p = t.geometry.representative_point()
+                ax.annotate(t.fsa, (p.x, p.y), ha="center", va="center", fontsize=13, color=TEXT, fontweight="bold",
+                            path_effects=[pe.withStroke(linewidth=3, foreground="white")])
         ax.set_axis_off()
-        ax.set_title(title, loc="left", fontsize=12, fontweight="bold", color=TEXT)
-        ax.text(0, -0.02, f"{config.BASELINE_YEAR} vs latest 12 months. Red = rise, blue = fall, grey = too small or no data.",
-                transform=ax.transAxes, fontsize=8, color=TEXT2)
+        if not toronto:   # the Toronto map gets its title and note from the page it is placed on
+            ax.set_title(title, loc="left", fontsize=14, fontweight="bold", color=TEXT)
+            ax.text(0, -0.02, f"{base} vs latest 12 months. Red = rise, blue = fall, grey = too few residents.",
+                    transform=ax.transAxes, fontsize=big, color=TEXT2)
         res["figures"][name[3:-4]] = save(fig, name)
+    tor = change[change.fsa.str[0] == "M"]
+    t0, t1 = (1000 * tor[n].sum() / tor[p].sum() for n, p in (("n_base", "pop_base"), ("n_latest", "pop_15plus")))
+    res["toronto"] = {**rate_change(t0, t1), "n_fsa": int(len(tor)), "n_up": int((tor.rate_change > 0).sum()),
+                      "top": tor.nlargest(3, "rate_change")[["fsa", "rate_base", "rate_latest"]].round(1).to_dict(orient="records")}
 
 
 def main() -> dict:
     for d in (config.FIGURES, TABLES):
         d.mkdir(parents=True, exist_ok=True)
-    month, change, nat, windows, census = load()
+    month, change, nat, prov, windows, census = load()
     res: dict = {"figures": {},
                  "windows": {"baseline": f"{windows.base_start:%Y-%m}..{windows.base_end:%Y-%m}",
                              "latest": f"{windows.latest_start:%Y-%m}..{windows.latest_end:%Y-%m}"}}
     for step in (national_trend, ):
         step(nat, res)
     biggest_risers(change, res)
+    provinces(prov, res)
     drivers(change, res)
     mortgage_exposure(month, census, res)
-    early_warning(change, res)
+    early_warning(change, month, res)
     maps(change, res)
     (config.REPORTS / "results.json").write_text(json.dumps(res, indent=2, default=str))
     print(f"  wrote reports/results.json and {len(res['figures'])} figures")

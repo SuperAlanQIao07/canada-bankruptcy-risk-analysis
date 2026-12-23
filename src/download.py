@@ -41,8 +41,9 @@ def fetch(url: str, dest: Path) -> bool:
         return False
 
 
-def get(url: str, accept: str = "*/*") -> bytes:
-    req = urllib.request.Request(url, headers={**HEADERS, "Accept": accept})
+def get(url: str, accept: str = "*/*", body: object = None) -> bytes:
+    req = urllib.request.Request(url, headers={**HEADERS, "Accept": accept, "Content-Type": "application/json"},
+                                 data=None if body is None else json.dumps(body).encode())
     with urllib.request.urlopen(req, timeout=300, context=SSL_CONTEXT) as r:
         return r.read()
 
@@ -81,6 +82,70 @@ def fetch_census() -> bool:
         return False
 
 
+def fetch_table(table: int, picks: dict[str, set], periods: int) -> pd.DataFrame:
+    """Series from a StatCan table through its Web Data Service. picks: {dimension name: member names};
+    every geography is kept. Returns one row per geography, member and reference date."""
+    cube = json.loads(get(config.WDS_API + "/getCubeMetadata", body=[{"productId": table}]))[0]["object"]
+    rows = [((), {})]
+    for dim in cube["dimension"]:                       # already in coordinate order
+        name = dim["dimensionNameEn"]
+        members = [m for m in dim["member"] if name == "Geography" or m["memberNameEn"] in picks[name]]
+        rows = [(c + (m["memberId"],), {**r, name: m["memberNameEn"], **({"code": m.get("classificationCode")} if name == "Geography" else {})})
+                for c, r in rows for m in members]
+    keys = {".".join(map(str, c + (0,) * (10 - len(c)))): r for c, r in rows if r["code"]}
+    out, todo = [], list(keys)
+    for i in range(0, len(todo), 250):
+        for d in json.loads(get(config.WDS_API + "/getDataFromCubePidCoordAndLatestNPeriods",
+                                body=[{"productId": table, "coordinate": k, "latestN": periods} for k in todo[i:i + 250]])):
+            if d["status"] == "SUCCESS":
+                out += [{**keys[d["object"]["coordinate"]], "date": p["refPerRaw"], "value": p["value"]}
+                        for p in d["object"]["vectorDataPoint"]]
+    return pd.DataFrame(out)
+
+
+def fetch_population() -> bool:
+    """July 1 population estimates by province, census division and municipality, the municipal
+    boundaries used to place each FSA, and the unemployment rate by province."""
+    folder = config.RAW / "population"
+    folder.mkdir(parents=True, exist_ok=True)
+    age = {"Gender": {"Total - gender"}, "Age group": {"All ages", "0 to 14 years"}}
+    jobs = {
+        "province.csv": lambda f: fetch_table(config.POP_TABLES["province"], age, 9).to_csv(f, index=False),
+        "cd.csv": lambda f: fetch_table(config.POP_TABLES["cd"], age, 8).to_csv(f, index=False),
+        "csd.csv": lambda f: fetch_table(config.POP_TABLES["csd"], {}, 8).to_csv(f, index=False),
+        "csd_2021.geojson": lambda f: f.write_text(json.dumps(fetch_layer(config.CSD_BOUNDARY_API, "CSDUID", 200))),
+        "unemployment.csv": lambda f: fetch_table(config.UNEMPLOYMENT_TABLE, {
+            "Labour force characteristics": {"Unemployment rate"}, "Gender": {"Total - Gender"},
+            "Age group": {"15 years and over"}, "Statistics": {"Estimate"}, "Data type": {"Seasonally adjusted"}}, 100).to_csv(f, index=False),
+    }
+    ok = True
+    for name, job in jobs.items():
+        if (folder / name).exists():
+            print(f"  skip (exists) {name}")
+            continue
+        try:
+            job(folder / name)
+            print(f"  ok   {name}")
+        except Exception as e:  # noqa: BLE001
+            print(f"  FAIL {name}: {e!r}")
+            ok = False
+    return ok
+
+
+def fetch_layer(api: str, field: str, tolerance: int) -> dict:
+    """A StatCan 2021 boundary layer, simplified to `tolerance` metres, EPSG:3347."""
+    base = api + "/query?where=1%3D1&f="
+    total = json.loads(get(base + "json&returnCountOnly=true"))["count"]
+    features: list = []
+    while len(features) < total:
+        page = json.loads(get(base + f"geojson&outFields={field}&outSR=3347&maxAllowableOffset={tolerance}"
+                              f"&orderByFields=OBJECTID&resultRecordCount=200&resultOffset={len(features)}"))
+        if not page.get("features"):
+            raise ValueError(f"stopped at {len(features)} of {total}: {str(page)[:200]}")
+        features += page["features"]
+    return {"type": "FeatureCollection", "crs": page["crs"], "features": features}
+
+
 def fetch_boundaries() -> bool:
     """FSA cartographic boundaries from StatCan's map service, simplified to 50 m, EPSG:3347."""
     folder = config.RAW / "boundaries"
@@ -88,19 +153,10 @@ def fetch_boundaries() -> bool:
         print("  skip (exists) boundaries")
         return True
     try:
-        base = config.FSA_BOUNDARY_API + "/query?where=1%3D1&f="
-        total = json.loads(get(base + "json&returnCountOnly=true"))["count"]
-        features: list = []
-        while len(features) < total:
-            page = json.loads(get(base + "geojson&outFields=CFSAUID&outSR=3347&maxAllowableOffset=50"
-                                  f"&orderByFields=OBJECTID&resultRecordCount=200&resultOffset={len(features)}"))
-            if not page.get("features"):
-                raise ValueError(f"stopped at {len(features)} of {total}: {str(page)[:200]}")
-            features += page["features"]
+        layer = fetch_layer(config.FSA_BOUNDARY_API, "CFSAUID", 50)
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "fsa_2021_statcan_api.geojson").write_text(json.dumps(
-            {"type": "FeatureCollection", "crs": page["crs"], "features": features}))
-        print(f"  ok   fsa_2021_statcan_api.geojson ({len(features)} FSAs)")
+        (folder / "fsa_2021_statcan_api.geojson").write_text(json.dumps(layer))
+        print(f"  ok   fsa_2021_statcan_api.geojson ({len(layer['features'])} FSAs)")
         return True
     except Exception as e:  # noqa: BLE001
         print(f"  FAIL boundaries: {e}")
@@ -117,6 +173,8 @@ def main() -> int:
     ok &= fetch_census()
     print("FSA boundaries 2021")
     ok &= fetch_boundaries()
+    print("Population estimates and unemployment, StatCan")
+    ok &= fetch_population()
     print("Bank of Canada policy rate")
     ok &= fetch(config.BOC_POLICY_RATE_URL, config.RAW / "boc" / "policy_rate_V39079.csv")
     if not ok:

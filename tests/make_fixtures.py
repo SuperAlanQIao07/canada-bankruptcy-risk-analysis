@@ -124,6 +124,8 @@ def make(root: Path, seed: int = 7) -> dict:
         census[col] = f(n)
     census["hh_tenure_total"] = (census.pop_total / 2.5).astype(int)
     census["hh_renter"] = (census.hh_tenure_total * rng.uniform(0.15, 0.6, n)).astype(int)
+    census["homes_total"] = census.hh_tenure_total
+    census["homes_new"] = (census.homes_total * rng.uniform(0.0, 0.3, n)).astype(int)
     census["immig_total"] = census.pop_total
     census["immigrants"] = (census.pop_total * rng.uniform(0.05, 0.5, n)).astype(int)
 
@@ -142,6 +144,26 @@ def make(root: Path, seed: int = 7) -> dict:
     cdf.to_csv(buf, index=False)
     with zipfile.ZipFile(raw / "census" / "census_2021_fsa_csv.zip", "w") as z:
         z.writestr("98-401-X2021013_English_CSV_data.csv", buf.getvalue().encode("latin-1"))
+
+    # --- population estimates: every place grows 1.5% a year; one municipality per block of the FSA grid ---
+    pop = raw / "population"
+    pop.mkdir(exist_ok=True)
+    grow = lambda base, y: round(base * 1.015 ** (y - 2021))  # noqa: E731
+    places = [(sgc, p) for sgc, p in config.SGC_PROVINCE.items()]
+    by_age = lambda codes, last: pd.DataFrame([(c, "Total - gender", a, f"{y}-07-01", grow(b, y)) for c in codes  # noqa: E731
+                                              for a, b in (("All ages", 1_000_000), ("0 to 14 years", 150_000)) for y in range(2018, last + 1)],
+                                             columns=["code", "Gender", "Age group", "date", "value"])
+    by_age([s for s, _ in places], 2026).to_csv(pop / "province.csv", index=False)
+    csds = [f"35{i:02d}001" for i in range(1, 11)]
+    by_age(sorted({c[:4] for c in csds}), 2025).to_csv(pop / "cd.csv", index=False)
+    pd.DataFrame([(c, f"{y}-07-01", grow(200_000, y)) for c in csds for y in range(2018, 2026)],
+                 columns=["code", "date", "value"]).to_csv(pop / "csd.csv", index=False)
+    pd.DataFrame([(s, f"{m:%Y-%m-%d}", 6.0 + int(s) % 3) for s, _ in places for m in pd.date_range("2018-12-01", "2026-11-01", freq="MS")],
+                 columns=["code", "date", "value"]).to_csv(pop / "unemployment.csv", index=False)
+    import geopandas as gpd
+    from shapely.geometry import box
+    gpd.GeoDataFrame({"CSDUID": csds}, geometry=[box(2 * i, 0, 2 * i + 2, 20) for i in range(10)], crs="EPSG:3347").to_file(
+        pop / "csd_2021.geojson", driver="GeoJSON")
 
     # --- Bank of Canada Valet-style CSV -------------------------------------------
     rate = pd.Series(1.75, index=pd.date_range("2019-01-01", "2026-12-01", freq="MS"))

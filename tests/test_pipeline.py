@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[1]
 @pytest.fixture(scope="module")
 def work(tmp_path_factory):
     work = tmp_path_factory.mktemp("work")
-    env = {**os.environ, "PROJECT_WORK_DIR": str(work), "PYTHONPATH": str(REPO)}
+    env = {**os.environ, "PROJECT_WORK_DIR": str(work), "PYTHONPATH": str(REPO), "SKIP_PDF": "1"}
     code = ("import sys, pickle; sys.path.insert(0, %r); from tests.make_fixtures import make; "
             "r = make(__import__('pathlib').Path(%r)); r['truth'].to_parquet(%r)") % (str(REPO), str(work), str(work / "truth.parquet"))
     subprocess.run([sys.executable, "-c", code], check=True, env=env, cwd=REPO)
@@ -45,17 +45,28 @@ def test_panel_is_complete_and_filtered(work):
     assert ((ch.months_base == 12) & (ch.months_latest == 12)).all()
 
 
+def test_population_grows_from_the_census_count(work):
+    p = pd.read_parquet(work / "data/interim/population_fsa.parquet")
+    c = pd.read_parquet(work / "data/interim/census_fsa.parquet").set_index("fsa").pop_15plus
+    p["ratio"] = p.pop_15plus / p.fsa.map(c)
+    at = p.groupby("month_start").ratio
+    assert (at.max() - at.min()).max() < 0.005                        # planted: 1.5% a year everywhere
+    assert abs(p[p.month_start == "2025-07-01"].ratio.mean() - 1.015 ** 4) < 0.003
+    m = pd.read_parquet(work / "data/processed/fsa_month.parquet")
+    assert (m.groupby("fsa").pop_15plus.last() > m.groupby("fsa").pop_15plus.first()).all()
+
+
 def test_did_recovers_planted_effect(work):
     r = json.loads((work / "reports/results.json").read_text())
     # planted: +1.5 per 1,000 per 10 points of mortgage share; top vs bottom quintile differ by ~30 points
     assert 2.5 < r["did"]["estimate"] < 6.5 and r["did"]["p"] < 0.01
     checks = r["did"]["checks"]
-    assert len(checks) == 3 and abs(checks[0]["estimate"] - r["did"]["estimate"]) < 0.01   # same estimator, collapsed
+    assert len(checks) == 4 and abs(checks[0]["estimate"] - r["did"]["estimate"]) < 0.01   # same estimator, collapsed
     assert all(2.0 < c["estimate"] < 7.0 for c in checks)
     assert r["early_warning"]["cv_auc"]["gradient_boosting"] > 0.7
 
 
 def test_outputs_written(work):
-    for f in ["reports/findings.md", "reports/one_pager.md", "reports/resume_bullets.md",
-              "figures/01_national_trend.png", "figures/05_event_study.png"]:
+    for f in ["data/processed/report.html", "reports/resume_bullets.md", "figures/01_national_trend.png",
+              "figures/02_provinces.png", "figures/04_mortgage_gap.png", "figures/07_map_toronto.png"]:
         assert (work / f).exists(), f

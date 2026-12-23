@@ -6,6 +6,7 @@ duckdb>=1.0
 statsmodels>=0.14
 scikit-learn>=1.4
 matplotlib>=3.8
-geopandas>=0.14   # maps only
+geopandas>=0.14
+shapely>=2.0
 pytest>=8
 certifi
